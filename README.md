@@ -88,6 +88,7 @@ Write `~/.foo-needs-me/status/<anything>.json` whenever a session changes state,
 | `state` | `working`, `idle` (finished its turn) or `blocked` (needs you; put a short note like `approve?` in `reason`) |
 | `since` | when it entered this state (ms since epoch) |
 | `updated` | last write (ms since epoch) |
+| `tps` | optional; output tokens per second. Shown as `N tok/s` on working rows. Claude Code's beacon computes it per turn from the transcript, and it refreshes on each hook event (e.g. after every tool call) |
 | `pid` | optional; the entry disappears when that process dies. Without it, an entry is dropped after 12h without an update |
 
 ### Subagents

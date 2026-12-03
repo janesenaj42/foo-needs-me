@@ -34,6 +34,9 @@ function clip(line, w) {
   return out;
 }
 
+// current output speed, only meaningful while the session is generating
+const tpsOf = (r) => (r.state === "working" && r.tps > 0 ? r.tps : 0);
+
 let rows = [];
 let subs = [];
 let fullNames = process.argv.includes("--full-names"); // e toggles: lift the name cap
@@ -118,7 +121,7 @@ function frame(tick) {
   );
   L.push(`  [${bar}] ${urgent}`);
   L.push("");
-  // Layout fits the terminal: rows never wrap. Fixed columns take 27, the note 20 (14 when tight)
+  // Layout fits the terminal: rows never wrap. Fixed columns take 27, the speed 9, the note 20 (14 when tight)
   // and the "+N subagents" tag 13. The project column gets what is left, capped at 32 unless f is on.
   const cols = process.stdout.columns || 120;
   const nameOf = (r) => basename(r.cwd) || r.cwd;
@@ -126,10 +129,12 @@ function frame(tick) {
   let tagW = shown.some((r) => subsOf(r).length) ? 13 : 0;
   const longest = Math.max(22, ...shown.map((r) => nameOf(r).length));
   let noteW = 20;
-  if (cols - 1 - 27 - noteW - tagW < 22) noteW = 14;
-  if (cols - 1 - 27 - noteW - tagW < 14) tagW = 0; // names matter more: drop the subagent tag when tight
+  let tpsW = shown.some((r) => tpsOf(r)) ? 9 : 0; // "123 tok/s"
+  if (cols - 1 - 27 - noteW - tagW - tpsW < 22) noteW = 14;
+  if (cols - 1 - 27 - noteW - tagW - tpsW < 14) tagW = 0; // names matter more: drop the subagent tag when tight
+  if (cols - 1 - 27 - noteW - tagW - tpsW < 14) tpsW = 0;  // ...then the speed
   const showTag = tagW > 0;
-  const room = Math.max(8, cols - 1 - 27 - noteW - tagW);
+  const room = Math.max(8, cols - 1 - 27 - noteW - tagW - tpsW);
   const nameW = Math.min(longest, room, fullNames ? Infinity : 32);
 
   for (const r of rows) {
@@ -141,7 +146,7 @@ function frame(tick) {
     const n = showTag ? subsOf(r).length : 0;
     const line =
       c(m.col, pad(m.face, 8)) + " " + pad(nameOf(r), nameW) + " " + tool + " " +
-      pad(fmt(waited), 7) + c(m.col === "36" ? "2" : m.col, n ? pad(m.note, noteW) : m.note) + (n ? c("33", `+${n} subagent${n > 1 ? "s" : ""}`) : "");
+      pad(fmt(waited), 7) + (tpsW ? c("2;36", pad(tpsOf(r) ? `${Math.round(tpsOf(r))} tok/s` : "", tpsW)) : "") + c(m.col === "36" ? "2" : m.col, n ? pad(m.note, noteW) : m.note) + (n ? c("33", `+${n} subagent${n > 1 ? "s" : ""}`) : "");
     L.push("  " + (m.col === "2" ? c("2", line.replace(/\x1b\[[0-9;]*m/g, "")) : line)); // parked rows fade out
     // f is on but the name still does not fit (narrow terminal): show it in full on its own line
     if (fullNames && nameOf(r).length > nameW) L.push("  " + c("2", " ".repeat(9) + "\u21b3 " + nameOf(r)));
